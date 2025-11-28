@@ -1,0 +1,116 @@
+
+-- Beispiel: (psql)
+COPY vocab (deutsch, punjabi_gurmukhi, punjabi_latin, thema, level, beispiel_de, beispiel_pa)
+FROM '/tmp/vocab-6500.csv'
+WITH (FORMAT csv, HEADER true, ENCODING 'UTF8');
+select count(*) from vocab;
+select level, count(*) from vocab group by level order by level;
+select count(*) from vocab where punjabi_latin is null or punjabi_latin = '';
+select deutsch, punjabi_gurmukhi, punjabi_latin from vocab where deutsch ilike '%Wasser%' limit 5;
+COPY vocab (deutsch, punjabi_gurmukhi, punjabi_latin, thema, level, beispiel_de, beispiel_pa)
+FROM '/tmp/vocab-6500.csv'
+WITH (
+  FORMAT csv,
+  HEADER true,
+  ENCODING 'UTF8'
+);
+SELECT COUNT(*) FROM vocab;
+SELECT level, COUNT(*) FROM vocab GROUP BY level;
+SELECT COUNT(*) FROM vocab WHERE punjabi_latin IS NULL;
+create table if not exists vocab (
+  id uuid primary key default gen_random_uuid(),
+  deutsch text not null,
+  punjabi_gurmukhi text not null,
+  punjabi_latin text not null,
+  thema text,
+  level int not null default 1,
+  beispiel_de text,
+  beispiel_pa text,
+  created_at timestamp default now()
+);
+
+
+
+if (!SUPABASE_URL || !SUPABASE_KEY) {
+  console.error('SUPABASE_URL oder SUPABASE_SERVICE_ROLE_KEY nicht gesetzt!');
+  process.exit(1);
+}
+await supabase
+  .from("progress")
+  .select("*")
+  .eq("user_id", "andere-uid")
+const { data } = await supabase.from("progress").select("*")
+fetch('/vocab?select=*') → OK
+// scripts/seed-vocab.js
+require('dotenv').config();
+const fs = require('fs');
+const path = require('path');
+const { createClient } = require('@supabase/supabase-js');
+const csv = require('csv-parse/lib/sync'); // npm i csv-parse
+
+const SUPABASE_URL = process.env.SUPABASE_URL;
+const SUPABASE_KEY = process.env.SUPABASE_SERVICE_ROLE_KEY;
+const CSV_PATH = process.env.CSV_PATH || './vocab-6500.csv';
+const BATCH = Number(process.env.BATCH_SIZE || 100);
+
+if (!SUPABASE_URL || !SUPABASE_KEY) {
+  console.error('SUPABASE_URL oder SUPABASE_SERVICE_ROLE_KEY nicht gesetzt!');
+  process.exit(1);
+}
+
+const supabase = createClient(SUPABASE_URL, SUPABASE_KEY, { auth: { persistSession: false }});
+
+async function main() {
+  const csvContent = fs.readFileSync(path.resolve(CSV_PATH), 'utf8');
+  const records = csv(csvContent, { columns: true, skip_empty_lines: true, trim: true });
+
+  // Basic validation & normalization
+  const valid = [];
+  for (const r of records) {
+    const deutsch = (r.deutsch||'').trim();
+    const gur = (r.punjabi_gurmukhi||'').trim();
+    const lat = (r.punjabi_latin||'').trim();
+    const thema = (r.thema||null);
+    const level = Number(r.level) || 1;
+    const beispiel_de = r.beispiel_de || null;
+    const beispiel_pa = r.beispiel_pa || null;
+
+    if (!deutsch || !gur || !lat) {
+      console.warn('Überspringe ungültige Zeile (fehlende Pflichtfelder):', r);
+      continue;
+    }
+
+
+const SUPABASE_URL = process.env.SUPABASE_URL;
+const SUPABASE_SERVICE_ROLE_KEY = process.env.SUPABASE_SERVICE_ROLE_KEY;
+const CSV_PATH = process.env.CSV_PATH || './vocab-6500.csv';
+const BATCH_SIZE = Number(process.env.BATCH_SIZE || 200);
+
+if (!SUPABASE_URL || !SUPABASE_SERVICE_ROLE_KEY) {
+  console.error("❌ Fehler: SUPABASE_URL oder SUPABASE_SERVICE_ROLE_KEY fehlen.");
+  process.exit(1);
+}
+
+const supabase = createClient(SUPABASE_URL, SUPABASE_SERVICE_ROLE_KEY, {
+  auth: { persistSession: false },
+});
+
+async function main() {
+  console.log("📥 Lade CSV:", CSV_PATH);
+  const csvContent = fs.readFileSync(path.resolve(CSV_PATH), "utf8");
+  const rows = parse.parse(csvContent, {
+    columns: true,
+    skip_empty_lines: true,
+    trim: true,
+  });
+
+  console.log(`🔎 ${rows.length} Zeilen gelesen.`);
+
+  const validRows = [];
+
+  for (const r of rows) {
+    if (!r.deutsch || !r.punjabi_gurmukhi || !r.punjabi_latin) {
+      console.log("⚠️ Überspringe ungültige Zeile:", r);
+      continue;
+    }
+scp vocab-6500.csv user@dein-server:/tmp/vocab-6500.csv

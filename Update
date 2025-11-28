@@ -1,0 +1,27 @@
+
+
+style>
+body {
+  font-family: sans-serif;
+  background: #fafafa;
+  margin: 0;
+}
+.container {
+  max-width: 900px;
+  margin: auto;
+  padding: 20px;
+}
+.tabs button {
+  margin-right: 10px;
+  padding: 10px 20px;
+}
+.tabs .active {
+  background: black;
+  color: white;
+}
+</style>
+import axios from "axios";
+
+}
+};
+import { defineStore } from "pinia";

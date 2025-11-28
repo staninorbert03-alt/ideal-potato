@@ -1,0 +1,356 @@
+from fastapi import FastAPI, HTTPException
+from fastapi.middleware.cors import CORSMiddleware
+from pydantic import BaseModel
+from fastapi.responses import StreamingResponse
+import os, io
+from app.services import translator, tts_service, spaced_repetition
+from app.data import vocabulary_data
+
+OPENAI_API_KEY = os.getenv("OPENAI_API_KEY")
+
+app = FastAPI(title="PunjabiQuest API")
+app.add_middleware(CORSMiddleware, allow_origins=["*"], allow_methods=["*"], allow_headers=["*"])
+
+class TranslateRequest(BaseModel):
+    text: str
+    source: str = "de"
+    target: str = "pa"
+
+class TTSRequest(BaseModel):
+    text: str
+    lang: str = "de"
+    voice: str = "default"
+
+@app.post("/api/v1/translate")
+def translate(req: TranslateRequest):
+    if not OPENAI_API_KEY:
+        raise HTTPException(500, "OPENAI_API_KEY not configured")
+    return {"translated_text": translator.translate_text(req.text, req.source, req.target, api_key=OPENAI_API_KEY)}
+
+@app.post("/api/v1/tts")
+def tts(req: TTSRequest):
+    if not OPENAI_API_KEY:
+        raise HTTPException(500, "OPENAI_API_KEY not configured")
+    audio_bytes, mime = tts_service.text_to_speech(req.text, lang=req.lang, voice=req.voice, api_key=OPENAI_API_KEY)
+    return StreamingResponse(io.BytesIO(audio_bytes), media_type=mime)
+
+@app.get("/api/v1/vocabulary")
+def get_vocab(category: str = None):
+    return {"vocabulary": vocabulary_data.get_vocabulary(category)}
+
+@app.get("/api/v1/vocabulary/categories")
+def get_categories():
+    return {"categories": vocabulary_data.get_categories()}
+
+@app.get("/api/v1/learn/daily-cards/{user_id}")
+def daily(user_id: str):
+    return spaced_repetition.get_due_cards(user_id)
+
+@app.post("/api/v1/learn/review")
+def review(payload: dict):
+    spaced_repetition.submit_review(payload)
+    return {"status": "ok"}
+
+@app.get("/api/v1/learn/progress/{user_id}")
+def progress(user_id: str):
+    return spaced_repetition.get_progress(user_id)
+import requests
+OPENAI_CHAT_URL = "https://api.openai.com/v1/chat/completions"
+
+def translate_text(text: str, source: str, target: str, api_key: str):
+    if source == "de" and target == "pa":
+        system = "Translate German to Punjabi (Gurmukhi). Provide Gurmukhi and romanization."
+        user = f"German: {text}"
+    elif source == "pa" and target == "de":
+        system = "Translate Punjabi (Gurmukhi) to German."
+        user = f"Punjabi: {text}"
+    else:
+        system = "Translate"
+        user = text
+    payload = {"model":"gpt-4o-mini","messages":[{"role":"system","content":system},{"role":"user","content":user}],"temperature":0.2}
+    headers = {"Authorization":f"Bearer {api_key}","Content-Type":"application/json"}
+    r = requests.post(OPENAI_CHAT_URL, json=payload, headers=headers, timeout=30)
+    r.raise_for_status()
+    return r.json()["choices"][0]["message"]["content"].strip()
+
+import requests
+OPENAI_TTS_URL = "https://api.openai.com/v1/audio/speech"
+
+def text_to_speech(text: str, lang: str = "de", voice: str = "default", api_key: str = None):
+    if not api_key:
+        raise RuntimeError("Missing API key")
+    payload = {"model":"tts-1","voice":voice,"input":text,"language":lang}
+    headers = {"Authorization":f"Bearer {api_key}","Content-Type":"application/json"}
+    r = requests.post(OPENAI_TTS_URL, json=payload, headers=headers, timeout=60)
+    r.raise_for_status()
+    return r.content, r.headers.get("Content-Type","audio/mpeg")
+
+import json, os
+from datetime import datetime, timedelta
+from app.data import vocabulary_data
+
+PROG = os.path.join(os.path.dirname(__file__), "..", "data", "user_progress.json")
+
+def _load():
+    try:
+        with open(PROG, "r", encoding="utf-8") as f:
+            return json.load(f)
+    except:
+        return {}
+
+def _save(d):
+    with open(PROG, "w", encoding="utf-8") as f:
+        json.dump(d, f, ensure_ascii=False, indent=2)
+
+def get_due_cards(user_id: str, max_cards: int = 20):
+    data = _load()
+    user = data.get(user_id, {"cards": {}})
+    due = []
+    now = datetime.utcnow()
+    for item in vocabulary_data.get_vocabulary():
+        card = user["cards"].get(item["id"])
+        if not card:
+            due.append(item)
+        else:
+            if datetime.fromisoformat(card["next_review"]) <= now:
+                due.append(item)
+        if len(due) >= max_cards:
+            break
+    return {"cards": due}
+
+def submit_review(payload: dict):
+    user = payload["user_id"]
+    cid = payload["card_id"]
+    q = int(payload["quality"])
+    data = _load()
+    u = data.setdefault(user, {"cards": {}, "stats": {}})
+    card = u["cards"].get(cid, {"interval":0,"ease":2.5,"repetitions":0,"next_review":datetime.utcnow().isoformat()})
+    if q < 3:
+        card["repetitions"] = 0
+        card["interval"] = 1
+    else:
+        card["repetitions"] += 1
+        if card["repetitions"] == 1: card["interval"] = 1
+        elif card["repetitions"] == 2: card["interval"] = 3
+        else: card["interval"] = round(card["interval"] * card["ease"])
+    card["ease"] = max(1.3, card.get("ease",2.5) + 0.1 - (5-q) * (0.08 + (5-q) * 0.02))
+    card["next_review"] = (datetime.utcnow() + timedelta(days=card["interval"])).isoformat()
+    u["cards"][cid] = card
+    _save(data)
+    return True
+
+def get_progress(user_id: str):
+    data = _load()
+    return {"total_cards_reviewed": len(data.get(user_id, {}).get("cards", {})), "details": data.get(user_id, {})}
+
+BASE = [
+  {"id":"v1","german":"Hallo","punjabi":"ਸਤ ਸ੍ਰੀ ਅਕਾਲ","punjabi_romanized":"Sat sri akāl","category":"greetings"},
+  {"id":"v2","german":"Danke","punjabi":"ਧੰਨਵਾਦ","punjabi_romanized":"Dhanvaad","category":"basics"},
+  {"id":"v3","german":"Essen","punjabi":"ਖਾਣਾ","punjabi_romanized":"Khaana","category":"food"}
+]
+
+def get_vocabulary(category: str = None):
+    return [i for i in BASE if (category is None or i["category"]==category)]
+
+def get_item(item_id: str):
+    for i in BASE:
+        if i["id"]==item_id: return i
+    return None
+
+def get_categories():
+    return sorted({i["category"] for i in BASE})
+
+{}
+
+from pydantic import BaseModel
+
+class VocabularyItem(BaseModel):
+    id: str
+    german: str
+    punjabi: str
+    punjabi_romanized: str
+    category: str
+
+{
+  "name": "punjabiquest-frontend",
+  "version": "0.1.0",
+  "private": true,
+  "scripts": { "dev": "vite", "build": "vite build", "preview": "vite preview" },
+  "dependencies": { "vue": "^3.3.4", "pinia": "^3.0.0", "axios": "^1.4.0" },
+  "devDependencies": { "vite": "^5.0.0", "@vitejs/plugin-vue": "^4.0.0" }
+
+}
+import { defineConfig } from 'vite'
+import vue from '@vitejs/plugin-vue'
+export default defineConfig({ plugins:[vue()], server:{port:5173} })
+
+<!doctype html>
+<html lang="de">
+  <head><meta charset="utf-8"/><meta name="viewport" content="width=device-width,initial-scale=1.0"/><title>PunjabiQuest</title></head>
+  <body><div id="app"></div><script type="module" src="/src/main.js"></script></body>
+</html>
+
+import { createApp } from 'vue'
+import { createPinia } from 'pinia'
+import App from './App.vue'
+import './assets/style.css'
+const app = createApp(App)
+app.use(createPinia())
+app.mount('#app')
+
+<template>
+  <div class="container">
+    <header class="nav"><h1>PunjabiQuest</h1></header>
+    <main>
+      <TranslatorPanel />
+      <div class="grid">
+        <VocabularyGrid />
+        <FlashcardSystem />
+      </div>
+      <LessonEditor />
+    </main>
+  </div>
+</template>
+<script setup>
+import TranslatorPanel from './components/TranslatorPanel.vue'
+import VocabularyGrid from './components/VocabularyGrid.vue'
+import FlashcardSystem from './components/FlashcardSystem.vue'
+import LessonEditor from './components/LessonEditor.vue'
+</script>
+
+:root{--bg:#f3f4f6;--blue:#0b5fff}
+body{font-family:Inter,system-ui,Arial;margin:0;background:var(--bg);color:#111}
+.container{max-width:1100px;margin:20px auto;padding:16px}
+.nav{background:var(--blue);color:white;padding:12px;border-radius:8px}
+.card{background:white;padding:12px;border-radius:8px;box-shadow:0 2px 8px rgba(0,0,0,0.06);margin:12px 0}
+.grid{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+textarea{width:100%;min-height:100px;padding:8px}
+.controls{display:flex;gap:8px;align-items:center;margin-top:8px}
+.result{background:#f7f7f7;padding:8px;border-radius:6px;margin-top:8px}
+.vcard{padding:10px;border-radius:8px;background:white;box-shadow:0 1px 4px rgba(0,0,0,0.06)}
+
+import axios from 'axios'
+const API_BASE = import.meta.env.VITE_API_BASE || 'http://localhost:8000'
+export async function translate(text, source='de', target='pa'){
+  const res = await axios.post(`${API_BASE}/api/v1/translate`, { text, source, target })
+  return res.data.translated_text
+}
+export async function tts(text, lang='de'){
+  const res = await axios.post(`${API_BASE}/api/v1/tts`, { text, lang }, { responseType:'arraybuffer' })
+  return res.data
+}
+export async function getVocabulary(category=null){
+  const res = await axios.get(`${API_BASE}/api/v1/vocabulary`, { params: category ? { category } : {} })
+  return res.data.vocabulary
+}
+export async function getDailyCards(userId='guest'){
+  const res = await axios.get(`${API_BASE}/api/v1/learn/daily-cards/${userId}`)
+  return res.data.cards
+}
+export async function submitReview(payload){
+  const res = await axios.post(`${API_BASE}/api/v1/learn/review`, payload)
+  return res.data
+}
+import { defineStore } from 'pinia'
+export const useAppStore = defineStore('app', { state: () => ({ userId:'guest' }), actions:{ setUser(id){ this.userId=id } } })
+
+<template>
+  <section class="card">
+    <h2>Übersetzer</h2>
+    <textarea v-model="text" placeholder="Text (Deutsch oder Punjabi)"></textarea>
+    <div class="controls">
+      <select v-model="source"><option value="de">Deutsch</option><option value="pa">Punjabi</option></select>
+      <select v-model="target"><option value="pa">Punjabi</option><option value="de">Deutsch</option></select>
+      <button @click="doTranslate">Übersetzen</button>
+      <button @click="play" :disabled="!translated">🔊</button>
+    </div>
+    <div class="result">{{ translated }}</div>
+  </section>
+</template>
+<script setup>
+import { ref } from 'vue'
+import { translate, tts } from '../services/api'
+const text = ref(''), source = ref('de'), target = ref('pa'), translated = ref('')
+async function doTranslate(){ translated.value='...'; try{ translated.value = await translate(text.value, source.value, target.value) }catch(e){ translated.value='Fehler' } }
+async function play(){ try{ const b = await tts(translated.value, target.value); const url = URL.createObjectURL(new Blob([b])); new Audio(url).play() }catch(e){ const u=new SpeechSynthesisUtterance(translated.value); u.lang = target.value==='pa'?'pa-IN':'de-DE'; speechSynthesis.speak(u) } }
+</script>
+
+<template>
+  <section class="card">
+    <h3>Vokabeln</h3>
+    <div class="grid-col">
+      <div v-for="v in vocab" :key="v.id" class="vcard">
+        <div class="de">{{ v.german }}</div>
+        <div class="pa">{{ v.punjabi }}</div>
+        <div class="rom">{{ v.punjabi_romanized }}</div>
+      </div>
+    </div>
+  </section>
+</template>
+<script setup>
+import { ref, onMounted } from 'vue'
+import { getVocabulary } from '../services/api'
+const vocab = ref([])
+onMounted(async ()=>{ try{ vocab.value = await getVocabulary() }catch(e){ console.warn(e) } })
+</script>
+<style scoped>
+.grid-col{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:12px}
+</style>
+
+<template>
+  <section class="card">
+    <h3>Lernen</h3>
+    <div v-if="card" class="flashcard">
+      <div><strong>{{ showBack ? card.punjabi : card.german }}</strong></div>
+      <div class="controls">
+        <button @click="showBack = !showBack">{{ showBack ? 'Deutsch' : 'Punjabi' }}</button>
+        <button @click="rate(2)">Wrong</button>
+        <button @click="rate(3)">Hard</button>
+        <button @click="rate(4)">Good</button>
+        <button @click="rate(5)">Easy</button>
+      </div>
+    </div>
+    <div v-else>Keine Karten</div>
+  </section>
+</template>
+<script setup>
+import { ref, computed, onMounted } from 'vue'
+import { getDailyCards, submitReview } from '../services/api'
+const cards = ref([]), idx = ref(0), showBack = ref(false)
+const card = computed(()=> cards.value[idx.value] || null)
+onMounted(async ()=>{ const data = await getDailyCards('guest'); cards.value = data })
+async function rate(q){ if(!card.value) return; await submitReview({user_id:'guest', card_id:card.value.id, quality:q}); idx.value += 1; showBack.value = false }
+</script>
+
+<template>
+  <section class="card">
+    <h3>Lesson Editor</h3>
+    <div><input v-model="de" placeholder="Deutsch"/><input v-model="pn" placeholder="Punjabi"/><input v-model="rom" placeholder="Romanized"/><button @click="add">Hinzufügen</button></div>
+    <div v-if="status">{{ status }}</div>
+  </section>
+</template>
+<script setup>
+import { ref } from 'vue'
+const de = ref(''), pn = ref(''), rom = ref(''), status = ref('')
+function add(){ if(!de.value||!pn.value){ status.value='Bitte ausfüllen'; return } const ls = JSON.parse(localStorage.getItem('pq_vocab')||'[]'); ls.push({id:'v'+Date.now(), german:de.value, punjabi:pn.value, punjabi_romanized:rom.value}); localStorage.setItem('pq_vocab', JSON.stringify(ls)); status.value='Gespeichert'; de.value=pn.value=rom.value='' }
+</script>
+
+{
+  "name":"PunjabiQuest",
+  "short_name":"PunjabiQuest",
+  "start_url":"/",
+  "display":"standalone",
+  "background_color":"#ffffff",
+  "theme_color":"#0b5fff",
+  "icons":[{"src":"/icons/icon-192.png","sizes":"192x192","type":"image/png"}]
+}
+name: CI
+on: [push]
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v4
+        with: python-version: '3.11'
+      - run: pip install -r backend/requirements.txt

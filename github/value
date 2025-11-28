@@ -1,0 +1,15 @@
+});
+<template>
+  <div>
+    <h2>Übersetzer</h2>
+
+    <textarea v-model="input" placeholder="Text eingeben"></textarea>
+
+    <div style="margin:10px 0">
+      <button @click="swap">↔️ Sprache wechseln</button>
+      <button @click="doTranslate">Übersetzen</button>
+    </div>
+
+    <textarea :value="output" readonly></textarea>
+  </div>
+</template>

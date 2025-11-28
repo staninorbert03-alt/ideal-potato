@@ -1,0 +1,21 @@
+"use client";
+import { createClient, SupabaseClient } from "@supabase/supabase-js";
+
+export const supabaseBrowser: SupabaseClient = createClient(
+  process.env.NEXT_PUBLIC_SUPABASE_URL ?? "",
+  process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY ?? ""
+);
+import { createClient, SupabaseClient } from "@supabase/supabase-js";
+
+export function createServerSupabase(): SupabaseClient {
+  return createClient(
+    process.env.NEXT_PUBLIC_SUPABASE_URL ?? "",
+    process.env.SUPABASE_SERVICE_ROLE_KEY ?? ""
+  );
+}
+-- kein policy für insert -> nur service role erlaubt (RLS on -> no inserts by anon)
+alter table vocab enable row level security;
+create policy "public_read_vocab" on vocab for select using (true);
+-- kein insert policy => inserts nur mit service role key möglich
+import { createClient } from '@supabase/supabase-js'
+import 'dotenv/config'

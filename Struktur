@@ -1,0 +1,47 @@
+punjabiquest/
+│
+├── README.md
+├── RUNNING.md
+├── .gitignore
+│
+├── backend/
+│   ├── requirements.txt
+│   ├── .env.example
+│   └── app/
+│       ├── main.py
+│       ├── models/
+│       │   └── vocabulary.py
+│       ├── data/
+│       │   ├── vocabulary_data.py
+│       │   └── user_progress.json
+│       └── services/
+│           ├── __init__.py
+│           ├── translator.py
+│           ├── tts_service.py
+│           └── spaced_repetition.py
+│
+├── frontend/
+│   ├── index.html
+│   ├── vite.config.js
+│   ├── package.json
+│   ├── manifest.webmanifest
+│   ├── service-worker.js
+│   ├── icons/
+│   │   ├── icon-192.png
+│   │   └── icon-512.png
+│   └── src/
+│       ├── main.js
+│       ├── App.vue
+│       ├── assets/style.css
+│       ├── services/api.js
+│       ├── stores/appStore.js
+│       └── components/
+│           ├── NavigationBar.vue
+│           ├── TranslatorPanel.vue
+│           ├── VocabularyGrid.vue
+│           ├── FlashcardSystem.vue
+│           └── LessonEditor.vue
+│
+└── .github/
+    └── workflows/
+        └── python-app.yml

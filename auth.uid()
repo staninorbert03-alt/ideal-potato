@@ -1,0 +1,24 @@
+create policy "rls_test_select" on test_table
+to authenticated
+using ( (select auth.uid()) = user_id );
+create index userid
+on test_table
+using btree (user_id);
+create policy "rls_test_select" on rls_test
+using ( auth.uid() = user_id );
+create policy "rls_test_select" on rls_test
+to authenticated
+using ( (select auth.uid()) = user_id );
+USING (auth.uid() = user_id)
+null = user_id
+USING (auth.uid() IS NOT NULL AND auth.uid() = user_id)
+if (!SUPABASE_URL || !SUPABASE_KEY) {
+  console.error('SUPABASE_URL oder SUPABASE_SERVICE_ROLE_KEY nicht gesetzt!');
+  process.exit(1);
+}
+-- 3. Create Policy
+create policy "Users can update their own profile."
+on profiles for update
+to authenticated                    -- the Postgres Role (recommended)
+using ( (select auth.uid()) = user_id )       -- checks if the existing row complies with the policy expression
+with check ( (select auth.uid()) = user_id ); -- checks if the new row complies with the policy expression

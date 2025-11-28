@@ -1,0 +1,27 @@
+create function private.has_good_role()
+returns boolean
+language plpgsql
+security definer -- will run as the creator
+as $$
+begin
+  return exists (
+    select 1 from roles_table
+    where (select auth.uid()) = user_id and role = 'good_role'
+  );
+end;
+$$;
+
+-- Update our policy to use this function:
+create policy "rls_test_select"
+on test_table
+to authenticated
+using ( (select private.has_good_role()) );
+alter role "role_name" with bypassrls;
+create policy "rls_test_select" on test_table
+to authenticated
+using (
+  exists (
+    select 1 from roles_table
+    where (select auth.uid()) = user_id and role = 'good_role'
+  )
+);

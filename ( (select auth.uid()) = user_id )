@@ -1,0 +1,6 @@
+alter table vocab enable row level security;
+
+create policy "public_can_read" on vocab
+for select using (true);
+
+-- kein insert/update/delete für public

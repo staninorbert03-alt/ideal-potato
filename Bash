@@ -1,0 +1,28 @@
+npm init -y
+npm i @supabase/supabase-js csv-parse dotenv
+
+
+console.log(`Valid entries: ${valid.length}`);
+
+  // Chunked inserts
+  for (let i = 0; i < valid.length; i += BATCH) {
+    const batch = valid.slice(i, i + BATCH);
+    console.log(`Inserting ${i} .. ${i + batch.length} ...`);
+    const { data, error } = await supabase.from('vocab').insert(batch);
+    if (error) {
+      console.error('Insert error at batch starting', i, error);
+      // entscheiden: retry / abort
+      process.exit(1);
+    } else {
+      console.log(`Batch OK: inserted ${batch.length}`);
+validRows.length}`);
+
+  // chunking
+  for (let i = 0; i < validRows.length; i += BATCH_SIZE) {
+    const chunk = validRows.slice(i, i + BATCH_SIZE);
+
+    console.log(`📦 Importiere Batch ${i}–${i + chunk.length}`);
+
+    const { error } = await supabase.from("vocab").insert(chunk);
+cd deinProjektOrdner
+zip -r punjabiquest.zip backend frontend

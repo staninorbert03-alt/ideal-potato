@@ -1,0 +1,10 @@
+create policy "read_own_profile"
+on profiles
+for select
+to authenticated
+using (auth.uid() = id);
+create policy "update_own_profile"
+on profiles
+for update
+to authenticated
+using (auth.uid() = id);

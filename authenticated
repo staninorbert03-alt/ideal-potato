@@ -1,0 +1,37 @@
+create policy "Profiles are viewable by everyone"
+on profiles for select
+to authenticated, anon
+using ( true );
+
+-- OR
+
+create policy "Public profiles are viewable only by authenticated users"
+on profiles for select
+to authenticated
+using ( true );
+create policy "public_read_vocab"
+on vocab
+for select
+to public
+using (true);
+create policy "read_own_stats"
+on stats
+for select
+to authenticated
+using (auth.uid() = user_id);
+create policy "update_own_stats"
+on stats
+for insert, update
+to authenticated
+using (auth.uid() = user_id);
+alter role "role_name" with bypassrls;
+create policy "rls_test_select" on test_table
+to authenticated
+using (
+  exists (
+    select 1 from roles_table
+    where (select auth.uid()) = user_id and role = 'good_role'
+  )
+);
+http://localhost:3000/*
+https://deinprojektname.vercel.app/*

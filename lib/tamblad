@@ -1,0 +1,24 @@
+const app = createApp(App);
+app.use(createPinia());
+app.mount("#app");
+<template>
+  <div class="container">
+    <h1>PunjabiQuest 🇩🇪↔️🇵🇳</h1>
+
+    <nav class="tabs">
+      <button :class="{ active: tab==='translator' }" @click="tab='translator'">
+        Übersetzer
+      </button>
+      <button :class="{ active: tab==='vocab' }" @click="tab='vocab'">
+        Vokabeln
+      </button>
+      <button :class="{ active: tab==='learn' }" @click="tab='learn'">
+        Lernen
+      </button>
+    </nav>
+
+    <TranslatorPanel v-if="tab==='translator'" />
+    <FlashcardSystem v-if="tab==='vocab'" />
+    <LearningModule v-if="tab==='learn'" />
+  </div>
+</template>
