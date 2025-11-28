@@ -1,0 +1,3 @@
+USING (auth.uid() = user_id)
+null = user_id
+USING (auth.uid() IS NOT NULL AND auth.uid() = user_id)

@@ -1,0 +1,10 @@
+create policy "read_own_progress"
+on progress
+for select
+to authenticated
+using (auth.uid() = user_id);
+create policy "write_own_progress"
+on progress
+for insert, update
+to authenticated
+using (auth.uid() = user_id);

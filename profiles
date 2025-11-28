@@ -1,0 +1,15 @@
+-- 1. Create table
+create table profiles (
+  id uuid primary key,
+  user_id uuid references auth.users,
+  avatar_url text
+);
+
+-- 2. Enable RLS
+alter table profiles enable row level security;
+
+-- 3. Create Policy
+create policy "Public profiles are visible to everyone."
+on profiles for select
+to anon         -- the Postgres Role (recommended)
+using ( true ); -- the actual Policy

@@ -1,0 +1,4 @@
+npm init -y
+npm i @supabase/supabase-js csv-parse dotenv
+node scripts/seed-vocab.js
+scp vocab-6500.csv user@dein-server:/tmp/vocab-6500.csv

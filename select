@@ -1,0 +1,17 @@
+create policy "rls_test_select" on test_table
+to authenticated
+using ( auth.uid() = user_id );
+create policy "rls_test_select" on test_table
+to authenticated
+using ( (select auth.uid()) = user_id );
+const { data } = supabase
+  .from('table')
+  .select()
+const { data } = supabase
+  .from('table')
+  .select()
+  .eq('user_id', userId)
+-- kein policy für insert -> nur service role erlaubt (RLS on -> no inserts by anon)
+alter table vocab enable row level security;
+create policy "public_read_vocab" on vocab for select using (true);
+-- kein insert policy => inserts nur mit service role key möglich

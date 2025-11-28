@@ -1,0 +1,32 @@
+-- 1. Create table
+create table profiles (
+  id uuid primary key,
+  user_id uuid references auth.users,
+  avatar_url text
+);
+
+-- 2. Enable RLS
+alter table profiles enable row level security;
+
+-- 3. Create Policy
+create policy "Users can update their own profile."
+on profiles for update
+to authenticated                    -- the Postgres Role (recommended)
+using ( (select auth.uid()) = user_id )       -- checks if the existing row complies with the policy expression
+with check ( (select auth.uid()) = user_id ); -- checks if the new row complies with the policy expression
+-- 1. Create table
+create table profiles (
+  id uuid primary key,
+  user_id uuid references auth.users,
+  avatar_url text
+);
+
+-- 2. Enable RLS
+alter table profiles enable row level security;
+
+-- 3. Create Policy
+create policy "Users can update their own profile."
+on profiles for update
+to authenticated                    -- the Postgres Role (recommended)
+using ( (select auth.uid()) = user_id )       -- checks if the existing row complies with the policy expression
+with check ( (select auth.uid()) = user_id ); -- checks if the new row complies with the policy expression

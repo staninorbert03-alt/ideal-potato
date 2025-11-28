@@ -1,0 +1,35 @@
+trigger:
+- main
+ 
+pool:
+  vmImage: ubuntu-latest
+ 
+steps:
+- task: vercel-deployment-task@1
+  inputs:
+    vercelProjectId: 'prj_mtYj0MP83muZkYDs2DIDfasdas' //Example Vercel Project ID
+    vercelOrgId: '3Gcd2ASTsPxwxTsYBwJTB11p' //Example Vercel Personal Account ID
+    vercelToken: $(VERCEL_TOKEN)
+    production: true
+trigger:
+- main
+ 
+pool:
+  vmImage: ubuntu-latest
+ 
+variables:
+  isMain: $[eq(variables['Build.SourceBranch'], 'refs/heads/main')]
+ 
+steps:
+- task: vercel-deployment-task@1
+  name: 'Deploy'
+  inputs:
+    condition: or(eq(variables.isMain, true), eq(variables['Build.Reason'], 'PullRequest'))
+    vercelProjectId: 'azure-devops-extension'
+    vercelOrgId: '3Gcd2ASTsPxwxTsYBwJTB11p' //Example Vercel Personal Account ID
+    vercelToken: $(VERCEL_TOKEN)
+    production: $(isMain)
+- task: vercel-azdo-pr-comment-task@1
+  inputs:
+    azureToken: $(AZURE_TOKEN)
+    deploymentTaskMessage: $(Deploy.deploymentTaskMessage)

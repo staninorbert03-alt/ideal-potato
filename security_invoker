@@ -1,0 +1,8 @@
+create view <VIEW_NAME>
+with(security_invoker = true)
+as select <QUERY>
+create policy "public_read_vocab"
+on vocab
+for select
+to public
+using (true);

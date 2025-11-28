@@ -1,0 +1,6 @@
+await supabase
+  .from("progress")
+  .select("*")
+  .eq("user_id", "andere-uid")
+const { data } = await supabase.from("progress").select("*")
+fetch('/vocab?select=*') → OK
